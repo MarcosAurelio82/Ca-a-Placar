@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Caça Placar</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    input, select, button { margin: 5px; padding: 5px; }
+    table { border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #aaa; padding: 8px; }
+  </style>
+</head>
+<body>
+
+<h2>Selecione Campeonato</h2>
+<select id="campeonato">
+  <option value="Brasileirão">Brasileirão</option>
+  <option value="Premier League">Premier League</option>
+</select>
+
+<h3>Times</h3>
+<input type="text" id="time_casa" placeholder="Time da Casa" list="times_lista" />
+<input type="text" id="time_fora" placeholder="Time Visitante" list="times_lista" />
+<datalist id="times_lista"></datalist>
+
+<br />
+<button onclick="calcularPorNome()">Calcular</button>
+
+<div id="result"></div>
+
+<script>
+  const dadosCampeonatos = {
+    "Brasileirão": {
+      "Flamengo": { gols_marcados: 45, gols_sofridos: 20, jogos: 18 },
+      "Atlético-MG": { gols_marcados: 40, gols_sofridos: 22, jogos: 18 }
+    },
+    "Premier League": {
+      "Manchester United": { gols_marcados: 30, gols_sofridos: 25, jogos: 18 },
+      "Chelsea": { gols_marcados: 35, gols_sofridos: 18, jogos: 18 }
+    }
+  };
+
+  function atualizarListaTimes() {
+    const campeonato = document.getElementById('campeonato').value;
+    const times = Object.keys(dadosCampeonatos[campeonato] || {});
+    const datalist = document.getElementById('times_lista');
+    datalist.innerHTML = '';
+    times.forEach(time => {
+      const option = document.createElement('option');
+      option.value = time;
+      datalist.appendChild(option);
+    });
+  }
+
+  document.getElementById('campeonato').addEventListener('change', atualizarListaTimes);
+  atualizarListaTimes();
+
+  function factorial(n) {
+    if (n <= 1) return 1;
+    let f = 1;
+    for (let i = 2; i <= n; i++) f *= i;
+    return f;
+  }
+
+  function poisson(lambda, k) {
+    return (Math.pow(lambda, k) * Math.exp(-lambda)) / factorial(k);
+  }
+
+  function calcularPorNome() {
+    const campeonato = document.getElementById('campeonato').value;
+    const casa = document.getElementById('time_casa').value;
+    const fora = document.getElementById('time_fora').value;
+
+    if (!dadosCampeonatos[campeonato]) {
+      alert('Campeonato não encontrado.');
+      return;
+    }
+    if (!dadosCampeonatos[campeonato][casa] || !dadosCampeonatos[campeonato][fora]) {
+      alert('Um ou ambos os times não estão no campeonato selecionado.');
+      return;
+    }
+
+    const casaDados = dadosCampeonatos[campeonato][casa];
+    const foraDados = dadosCampeonatos[campeonato][fora];
+
+    const ataqueCasa = casaDados.gols_marcados / casaDados.jogos;
+    const defesaCasa = casaDados.gols_sofridos / casaDados.jogos;
+    const ataqueFora = foraDados.gols_marcados / foraDados.jogos;
+    const defesaFora = foraDados.gols_sofridos / foraDados.jogos;
+
+    const fatorCasa = 1.1;
+    const lambdaCasa = ataqueCasa * defesaFora * fatorCasa;
+    const lambdaFora = ataqueFora * defesaCasa;
+
+    const placares = [
+      [0, 0], [1, 0], [0, 1], [2, 0], [0, 2], [1, 1], [2, 1], [1, 2]
+    ];
+
+    let resultados = placares.map(([gc, gf]) => {
+      let p = poisson(lambdaCasa, gc) * poisson(lambdaFora, gf);
+      if (gc === 0 && gf === 0) p *= 0.9;
+      return { placar: `${gc} x ${gf}`, gc, gf, prob: p };
+    });
+
+    const total = resultados.reduce((acc, r) => acc + r.prob, 0);
+    resultados.forEach(r => r.prob /= total);
+    resultados.sort((a, b) => b.prob - a.prob);
+
+    let html = `<h3>Resultados para ${casa} x ${fora} (${campeonato})</h3>`;
+    html += '<table><tr><th>Placar</th><th>Probabilidade (%)</th></tr>';
+    resultados.forEach(r => {
+      html += `<tr><td>${r.placar}</td><td>${(r.prob * 100).toFixed(2)}</td></tr>`;
+    });
+    html += '</table>';
+
+    document.getElementById('result').innerHTML = html;
+  }
+</script>
+
+</body>
+</html>
